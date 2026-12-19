@@ -99,6 +99,8 @@ main{max-width:1400px;margin:auto;padding:16px 20px 60px}
 .card .acts button.x:hover{color:var(--red)}
 .card .acts svg{width:16px;height:16px}
 .card.ghost{opacity:.35}
+.card.riding{opacity:.3}
+.card[data-group]::after{content:attr(data-group) " pages";position:absolute;right:-8px;bottom:-10px;background:var(--red);color:#fff;font-size:13px;font-weight:700;padding:2px 9px;border-radius:999px;z-index:2;box-shadow:0 2px 6px #0004}
 .card.chosen{cursor:grabbing}
 .help{color:var(--mute);font-size:14px;margin:0 0 12px}
 .help kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:4px;padding:0 5px;background:var(--panel)}
@@ -119,7 +121,7 @@ main{max-width:1400px;margin:auto;padding:16px 20px 60px}
       <button class="primary" id="emptyBtn" tabindex="-1">Choose PDF files</button>
     </div>
   </div>
-  <p class="help" id="help" hidden>Drag pages to reorder. Click to select, <kbd>Shift</kbd>-click for a range, <kbd>Ctrl</kbd>/<kbd>⌘</kbd>-click to add one. Double-click to preview. Keys: <kbd>R</kbd> rotate right, <kbd>Shift+R</kbd> left, <kbd>Delete</kbd>, <kbd>Ctrl+Z</kbd> undo.</p>
+  <p class="help" id="help" hidden>Drag pages to reorder; dragging a selected page moves the whole selection. Click to select, <kbd>Shift</kbd>-click for a range, <kbd>Ctrl</kbd>/<kbd>⌘</kbd>-click to add one. Double-click to preview. Keys: <kbd>R</kbd> rotate right, <kbd>Shift+R</kbd> left, <kbd>Delete</kbd>, <kbd>Ctrl+Z</kbd> undo.</p>
   <div class="grid" id="grid"></div>
 </main>
 <div class="drop" id="drop">Drop to add PDFs</div>
@@ -347,8 +349,28 @@ new Sortable(grid, {
   filter: 'button', preventOnFilter: false,
   delay: 180, delayOnTouchOnly: true,
   onStart(){ before = state(); },
-  onEnd(){
-    const order = [...grid.children].map(c => c.dataset.id), byId = new Map(pages.map(p => [p.id, p]));
+  onChoose(evt){
+    // Dragging a selected page carries the whole selection with it
+    const id = evt.item.dataset.id;
+    if (sel.has(id) && sel.size > 1){
+      evt.item.dataset.group = sel.size;
+      for (const s of sel) if (s !== id) cards.get(s)?.classList.add('riding');
+    }
+  },
+  onUnchoose(evt){
+    delete evt.item.dataset.group;
+    grid.querySelectorAll('.riding').forEach(c => c.classList.remove('riding'));
+  },
+  onEnd(evt){
+    const byId = new Map(pages.map(p => [p.id, p]));
+    let order = [...grid.children].map(c => c.dataset.id);
+    const dragged = evt.item.dataset.id;
+    if (sel.has(dragged) && sel.size > 1){
+      // keep the selected pages in their original relative order, placed where the dragged one landed
+      const group = pages.filter(p => sel.has(p.id)).map(p => p.id);
+      order = order.filter(id => id === dragged || !sel.has(id));
+      order.splice(order.indexOf(dragged), 1, ...group);
+    }
     const next = order.map(id => byId.get(id));
     if (JSON.stringify(next) !== before){ undoStack.push(before); redoStack.length = 0; pages = next; }
     render();
