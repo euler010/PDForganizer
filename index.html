@@ -67,6 +67,7 @@ header .primary{background:var(--red);border-color:var(--red);color:#fff}
   <button id="rotL" disabled title="Rotate selected left (Shift+R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4v6h6"/><path d="M4.5 10A8 8 0 1 1 6 17"/></svg>Left</button>
   <button id="rotR" disabled title="Rotate selected right (R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 4v6h-6"/><path d="M19.5 10A8 8 0 1 0 18 17"/></svg>Right</button>
   <button id="del" class="danger" disabled title="Delete selected (Delete key)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Delete</button>
+  <button id="keep" class="danger" disabled title="Keep the selected pages and delete all unselected pages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 5 5 9-10"/></svg>Keep only selected</button>
   <span class="sp"></span>
   <button id="undo" disabled title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</button>
   <button id="redo" disabled title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg>Redo</button>
@@ -287,6 +288,7 @@ function render(){
   $('selAll').disabled = !n;
   $('selAll').textContent = n && sel.size === n ? 'Select none' : 'Select all';
   for (const b of ['rotL','rotR','del']) $(b).disabled = !sel.size;
+  $('keep').disabled = !sel.size || sel.size === n;
   $('undo').disabled = !undoStack.length; $('redo').disabled = !redoStack.length;
   $('clear').disabled = !files.length;
 
@@ -314,6 +316,7 @@ function remove(ids){
 $('rotL').onclick = () => rotate(sel, -90);
 $('rotR').onclick = () => rotate(sel, 90);
 $('del').onclick = () => remove(new Set(sel));
+$('keep').onclick = () => remove(new Set(pages.filter(p => !sel.has(p.id)).map(p => p.id)));
 $('undo').onclick = undo; $('redo').onclick = redo;
 $('selAll').onclick = () => { if (sel.size === pages.length) sel.clear(); else pages.forEach(p => sel.add(p.id)); render(); };
 $('clear').onclick = () => {
