@@ -122,7 +122,7 @@ main{max-width:1400px;margin:auto;padding:16px 20px 60px}
       <button class="primary" id="emptyBtn" tabindex="-1">Choose PDF files</button>
     </div>
   </div>
-  <p class="help" id="help" hidden>Drag pages to reorder; dragging a selected page moves the whole selection. Click to select, <kbd>Shift</kbd>-click for a range, <kbd>Ctrl</kbd>/<kbd>⌘</kbd>-click to add one. Double-click to preview. Keys: <kbd>R</kbd> rotate right, <kbd>Shift+R</kbd> left, <kbd>Delete</kbd>, <kbd>Ctrl+Z</kbd> undo.</p>
+  <p class="help" id="help" hidden>Drag pages to reorder; dragging a selected page moves the whole selection. Click pages to select or unselect them; <kbd>Shift</kbd>-click adds every page from the last one you clicked. <kbd>Esc</kbd> clears the selection. Double-click to preview. Keys: <kbd>R</kbd> rotate right, <kbd>Shift+R</kbd> left, <kbd>Delete</kbd>, <kbd>Ctrl+Z</kbd> undo.</p>
   <div class="grid" id="grid"></div>
 </main>
 <div class="drop" id="drop">Drop to add PDFs</div>
@@ -335,13 +335,13 @@ grid.addEventListener('click', e => {
   const c = e.target.closest('.card'); if (!c) return;
   const id = c.dataset.id, b = e.target.closest('button');
   if (b){ const one = new Set([id]); if (b.dataset.a==='l') rotate(one,-90); else if (b.dataset.a==='r') rotate(one,90); else remove(one); return; }
-  if (e.shiftKey && lastClick){
-    const a = pages.findIndex(p => p.id === lastClick), z = pages.findIndex(p => p.id === id);
-    if (a >= 0){ if (!(e.ctrlKey||e.metaKey)) sel.clear(); pages.slice(Math.min(a,z), Math.max(a,z)+1).forEach(p => sel.add(p.id)); render(); return; }
-  }
-  if (e.ctrlKey || e.metaKey || e.target.closest('.chk')) sel.has(id) ? sel.delete(id) : sel.add(id);
-  else if (sel.size === 1 && sel.has(id)) sel.clear();
-  else { sel.clear(); sel.add(id); }
+  // Clicks build up a selection: a click toggles one page,
+  // Shift-click adds every page from the last clicked page to this one (keeping earlier picks).
+  const a = e.shiftKey && lastClick ? pages.findIndex(p => p.id === lastClick) : -1;
+  if (a >= 0){
+    const z = pages.findIndex(p => p.id === id);
+    pages.slice(Math.min(a,z), Math.max(a,z)+1).forEach(p => sel.add(p.id));
+  } else sel.has(id) ? sel.delete(id) : sel.add(id);
   lastClick = id; render();
 });
 grid.addEventListener('dblclick', e => { const c = e.target.closest('.card'); if (c && !e.target.closest('button')) openPreview(c.dataset.id); });
