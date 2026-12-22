@@ -14,7 +14,7 @@
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
 button,input{font:inherit;color:inherit}
-button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;min-height:44px;padding:0 14px;display:inline-flex;align-items:center;gap:8px;font-weight:500}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;min-height:44px;padding:0 12px;display:inline-flex;align-items:center;gap:8px;font-weight:500}
 button:hover:not(:disabled){border-color:var(--ink)}
 button:disabled{opacity:.4;cursor:default}
 button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
@@ -41,6 +41,7 @@ header .primary{background:var(--red);border-color:var(--red);color:#fff}
 <header><div class="in">
   <h1>PDF <span>organizer</span></h1>
   <button id="addBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Add PDFs</button>
+  <button id="clear" disabled>Start over</button>
   <label class="fname" title="File name for the download"><input id="fname" placeholder="combined" aria-label="Download file name" autocomplete="off"><span>.pdf</span></label>
   <button id="dlBtn" class="primary" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Download PDF</button>
   <input id="fileIn" type="file" accept="application/pdf,.pdf" multiple hidden>
@@ -49,7 +50,7 @@ header .primary{background:var(--red);border-color:var(--red);color:#fff}
 <style>
 .bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 .bar .in{max-width:1400px;margin:auto;padding:10px 20px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.bar .count{font-weight:700;margin-right:6px;min-width:9em}
+.bar .count{font-weight:700;margin-right:4px;min-width:7.5em}
 .bar .sp{flex:1}
 .bar .danger:hover:not(:disabled){border-color:var(--red);color:var(--red)}
 .files{max-width:1400px;margin:auto;padding:12px 20px 0;display:flex;flex-wrap:wrap;gap:8px}
@@ -64,6 +65,7 @@ header .primary{background:var(--red);border-color:var(--red);color:#fff}
 <div class="bar"><div class="in">
   <span class="count" id="count">No pages yet</span>
   <button id="selAll" disabled>Select all</button>
+  <button id="selNone" disabled title="Unselect all (Esc)">Unselect all</button>
   <button id="rotL" disabled title="Rotate selected left (Shift+R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4v6h6"/><path d="M4.5 10A8 8 0 1 1 6 17"/></svg>Left</button>
   <button id="rotR" disabled title="Rotate selected right (R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 4v6h-6"/><path d="M19.5 10A8 8 0 1 0 18 17"/></svg>Right</button>
   <button id="del" class="danger" disabled title="Delete selected (Delete key)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Delete</button>
@@ -71,7 +73,6 @@ header .primary{background:var(--red);border-color:var(--red);color:#fff}
   <span class="sp"></span>
   <button id="undo" disabled title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</button>
   <button id="redo" disabled title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg>Redo</button>
-  <button id="clear" class="danger" disabled>Start over</button>
 </div></div>
 <div class="files" id="files"></div>
 
@@ -122,7 +123,7 @@ main{max-width:1400px;margin:auto;padding:16px 20px 60px}
       <button class="primary" id="emptyBtn" tabindex="-1">Choose PDF files</button>
     </div>
   </div>
-  <p class="help" id="help" hidden>Drag pages to reorder; dragging a selected page moves the whole selection. Click pages to select or unselect them; <kbd>Shift</kbd>-click adds every page from the last one you clicked. <kbd>Esc</kbd> clears the selection. Double-click to preview. Keys: <kbd>R</kbd> rotate right, <kbd>Shift+R</kbd> left, <kbd>Delete</kbd>, <kbd>Ctrl+Z</kbd> undo.</p>
+  <p class="help" id="help" hidden>Drag pages to reorder; dragging a selected page moves the whole selection. Click pages to select or unselect them; <kbd>Shift</kbd>-click adds every page from the last one you clicked. <kbd>Esc</kbd> or Unselect all clears the selection. Double-click to preview. Keys: <kbd>R</kbd> rotate right, <kbd>Shift+R</kbd> left, <kbd>Delete</kbd>, <kbd>Ctrl+Z</kbd> undo.</p>
   <div class="grid" id="grid"></div>
 </main>
 <div class="drop" id="drop">Drop to add PDFs</div>
@@ -285,8 +286,8 @@ function render(){
   $('help').hidden = n === 0;
   $('count').textContent = n ? `${n} page${n>1?'s':''}` + (sel.size ? ` · ${sel.size} selected` : '') : (files.length ? 'All pages removed' : 'No pages yet');
   $('dlBtn').disabled = !n;
-  $('selAll').disabled = !n;
-  $('selAll').textContent = n && sel.size === n ? 'Select none' : 'Select all';
+  $('selAll').disabled = !n || sel.size === n;
+  $('selNone').disabled = !sel.size;
   for (const b of ['rotL','rotR','del']) $(b).disabled = !sel.size;
   $('keep').disabled = !sel.size || sel.size === n;
   $('undo').disabled = !undoStack.length; $('redo').disabled = !redoStack.length;
@@ -318,7 +319,8 @@ $('rotR').onclick = () => rotate(sel, 90);
 $('del').onclick = () => remove(new Set(sel));
 $('keep').onclick = () => remove(new Set(pages.filter(p => !sel.has(p.id)).map(p => p.id)));
 $('undo').onclick = undo; $('redo').onclick = redo;
-$('selAll').onclick = () => { if (sel.size === pages.length) sel.clear(); else pages.forEach(p => sel.add(p.id)); render(); };
+$('selAll').onclick = () => { pages.forEach(p => sel.add(p.id)); render(); };
+$('selNone').onclick = () => { sel.clear(); render(); };
 $('clear').onclick = () => {
   if ($('clear').dataset.arm){ files.length = 0; pages = []; meta.clear(); cards.clear(); sel.clear(); undoStack.length = redoStack.length = 0; grid.innerHTML = ''; $('fname').placeholder = 'combined'; delete $('clear').dataset.arm; $('clear').textContent = 'Start over'; render(); return; }
   $('clear').dataset.arm = 1; $('clear').textContent = 'Click again to clear';
