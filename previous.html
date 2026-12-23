@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF organizer</title>
+<meta name="claude:search" content="A PDF organizer that works entirely in the browser. Add one or more PDF files, then combine them, drag page thumbnails to reorder, rotate pages, delete pages and download the finished PDF, all on one screen. Similar to a PDF merge, split and page-arranging tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#24211e);--ink:light-dark(#141414,#f1eee9);--mute:light-dark(#5e5a55,#a8a29b);--line:light-dark(#cfcac3,#3a3632);--red:light-dark(#c8102e,#e5383b);--redsoft:light-dark(#fbe3e6,#3d1a1d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;min-height:44px;padding:0 12px;display:inline-flex;align-items:center;gap:8px;font-weight:500}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button svg{width:18px;height:18px;flex:none}
+.primary{background:var(--red);border-color:var(--red);color:#fff}
+.primary:hover:not(:disabled){filter:brightness(1.1);border-color:var(--red)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--ink);color:var(--bg)}
+header .in{max-width:1400px;margin:auto;padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+header h1{font-size:28px;line-height:1.05;margin:0 auto 0 0;font-weight:700;letter-spacing:-.01em}
+header h1 span{color:var(--red)}
+header button{background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 35%,transparent)}
+header button:hover:not(:disabled){border-color:var(--bg)}
+header .primary{background:var(--red);border-color:var(--red);color:#fff}
+.fname{display:flex;align-items:center;border:1px solid color-mix(in srgb,var(--bg) 35%,transparent);border-radius:8px;min-height:44px;padding-left:12px}
+.fname input{background:transparent;border:0;color:var(--bg);font-size:16px;width:200px;padding:8px 0;outline:none}
+.fname span{padding:0 12px 0 2px;opacity:.6}
+</style>
+<header><div class="in">
+  <h1>PDF <span>organizer</span></h1>
+  <button id="addBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Add PDFs</button>
+  <button id="clear" disabled>Start over</button>
+  <label class="fname" title="File name for the download"><input id="fname" placeholder="combined" aria-label="Download file name" autocomplete="off"><span>.pdf</span></label>
+  <button id="dlBtn" class="primary" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Download PDF</button>
+  <input id="fileIn" type="file" accept="application/pdf,.pdf" multiple hidden>
+</div></header>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar .in{max-width:1400px;margin:auto;padding:10px 20px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar .count{font-weight:700;margin-right:4px;min-width:7.5em}
+.bar .sp{flex:1}
+.bar .danger:hover:not(:disabled){border-color:var(--red);color:var(--red)}
+.files{max-width:1400px;margin:auto;padding:12px 20px 0;display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 4px 4px 6px;font-size:14px;max-width:100%}
+.chip .lt{width:26px;height:26px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.chip .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px;cursor:pointer}
+.chip .ct{color:var(--mute);white-space:nowrap}
+.chip button{min-height:32px;height:32px;width:32px;padding:0;justify-content:center;border-radius:50%;border:0;background:transparent}
+.chip button:hover{color:var(--red)}
+.chip.gone{opacity:.5}
+</style>
+<div class="bar"><div class="in">
+  <span class="count" id="count">No pages yet</span>
+  <button id="selAll" disabled>Select all</button>
+  <button id="selNone" disabled title="Unselect all (Esc)">Unselect all</button>
+  <button id="rotL" disabled title="Rotate selected left (Shift+R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4v6h6"/><path d="M4.5 10A8 8 0 1 1 6 17"/></svg>Left</button>
+  <button id="rotR" disabled title="Rotate selected right (R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 4v6h-6"/><path d="M19.5 10A8 8 0 1 0 18 17"/></svg>Right</button>
+  <button id="del" class="danger" disabled title="Delete selected (Delete key)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Delete</button>
+  <button id="keep" class="danger" disabled title="Keep the selected pages and delete all unselected pages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 5 5 9-10"/></svg>Keep only selected</button>
+  <span class="sp"></span>
+  <button id="undo" disabled title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</button>
+  <button id="redo" disabled title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg>Redo</button>
+</div></div>
+<div class="files" id="files"></div>
+
+<style>
+main{max-width:1400px;margin:auto;padding:16px 20px 60px}
+.empty{border:3px dashed var(--line);border-radius:16px;min-height:55vh;display:grid;place-items:center;text-align:center;padding:30px;cursor:pointer;background:var(--panel)}
+.empty h2{font-size:clamp(26px,4vw,44px);line-height:1.05;margin:16px 0 8px}
+.empty p{color:var(--mute);margin:0 auto 20px;max-width:46ch}
+.empty .ill{width:150px;height:110px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:8px;user-select:none;-webkit-user-select:none;cursor:grab;position:relative;transition:border-color .12s,box-shadow .12s}
+.card:hover{border-color:color-mix(in srgb,var(--ink) 45%,var(--line))}
+.card.sel{border-color:var(--red);box-shadow:0 0 0 3px var(--redsoft)}
+.card .thumb{position:relative;height:178px;background:light-dark(#dedad4,#141210);border-radius:6px;overflow:hidden}
+.card canvas{position:absolute;left:50%;top:50%;background:#fff;box-shadow:0 1px 5px #0005;transition:transform .18s}
+.card .no{position:absolute;left:6px;top:6px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:700;min-width:26px;height:24px;border-radius:12px;display:grid;place-items:center;padding:0 7px;z-index:1}
+.card .chk{position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;border:2px solid var(--line);background:var(--panel);z-index:1;display:grid;place-items:center}
+.card.sel .chk{background:var(--red);border-color:var(--red)}
+.card.sel .chk::after{content:"";width:10px;height:6px;border:solid #fff;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.card .meta{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px}
+.card .tag{color:#fff;border-radius:4px;padding:0 6px;font-weight:700}
+.card .pn{color:var(--mute);margin-right:auto;white-space:nowrap}
+.card .acts{display:flex}
+.card .acts button{min-height:32px;height:32px;width:32px;padding:0;justify-content:center;border:0;background:transparent;border-radius:6px}
+.card .acts button:hover{background:var(--bg)}
+.card .acts button.x:hover{color:var(--red)}
+.card .acts svg{width:16px;height:16px}
+.card.ghost{opacity:.35}
+.card.riding{opacity:.3}
+.card[data-group]::after{content:attr(data-group) " pages";position:absolute;right:-8px;bottom:-10px;background:var(--red);color:#fff;font-size:13px;font-weight:700;padding:2px 9px;border-radius:999px;z-index:2;box-shadow:0 2px 6px #0004}
+.card.chosen{cursor:grabbing}
+.help{color:var(--mute);font-size:14px;margin:0 0 12px}
+.help kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:4px;padding:0 5px;background:var(--panel)}
+.drop{position:fixed;inset:0;z-index:20;background:color-mix(in srgb,var(--red) 18%,transparent);border:6px dashed var(--red);display:none;place-items:center;font-size:32px;font-weight:700;color:var(--red);pointer-events:none}
+.drop.on{display:grid}
+</style>
+<main>
+  <div class="empty" id="empty" role="button" tabindex="0" aria-label="Add PDF files">
+    <div>
+      <svg class="ill" viewBox="0 0 150 110" fill="none" stroke-width="2.5" aria-hidden="true">
+        <rect x="14" y="14" width="56" height="74" rx="4" fill="var(--panel)" stroke="var(--mute)" transform="rotate(-8 42 51)"/>
+        <rect x="80" y="14" width="56" height="74" rx="4" fill="var(--panel)" stroke="var(--mute)" transform="rotate(8 108 51)"/>
+        <rect x="47" y="22" width="56" height="74" rx="4" fill="var(--panel)" stroke="var(--red)"/>
+        <path d="M58 40h34M58 50h34M58 60h22" stroke="var(--mute)"/>
+      </svg>
+      <h2>Drop PDFs here</h2>
+      <p>Add as many files as you like. Then drag pages into any order, rotate them, delete the ones you don't need, and download one finished PDF. Nothing is uploaded; it all happens in this browser tab.</p>
+      <button class="primary" id="emptyBtn" tabindex="-1">Choose PDF files</button>
+    </div>
+  </div>
+  <p class="help" id="help" hidden>Drag pages to reorder; dragging a selected page moves the whole selection. Click pages to select or unselect them; <kbd>Shift</kbd>-click adds every page from the last one you clicked. <kbd>Esc</kbd> or Unselect all clears the selection. Double-click to preview. Keys: <kbd>R</kbd> rotate right, <kbd>Shift+R</kbd> left, <kbd>Delete</kbd>, <kbd>Ctrl+Z</kbd> undo.</p>
+  <div class="grid" id="grid"></div>
+</main>
+<div class="drop" id="drop">Drop to add PDFs</div>
+
+<style>
+.modal{position:fixed;inset:0;z-index:30;background:#000c;display:none;flex-direction:column}
+.modal.on{display:flex}
+.modal .top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;color:#fff}
+.modal .top b{margin-right:auto}
+.modal .top button{background:#ffffff14;border-color:#ffffff40;color:#fff}
+.modal .stage{flex:1;display:grid;place-items:center;overflow:auto;padding:0 16px 16px}
+.modal canvas{background:#fff;max-width:100%;max-height:100%;box-shadow:0 4px 30px #0008}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:12px;z-index:40;max-width:calc(100% - 32px);box-shadow:0 6px 24px #0004}
+.toast.on{display:flex}
+.toast button{background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 40%,transparent);min-height:36px}
+.toast button[hidden]{display:none}
+</style>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Page preview">
+  <div class="top">
+    <b id="mTitle">Page</b>
+    <button id="mPrev">‹ Prev</button><button id="mNext">Next ›</button>
+    <button id="mL">Rotate left</button><button id="mR">Rotate right</button>
+    <button id="mClose">Close</button>
+  </div>
+  <div class="stage"><canvas id="mCanvas"></canvas></div>
+</div>
+<div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="tUndo" hidden>Undo</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// Colors for each source file (no oranges)
+const COLORS = ['#c8102e','#1f5fbf','#2e8540','#7b3fa0','#0f7c80','#9c7a00','#b0306a','#4a4a4a'];
+const ICON = {
+  l:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4v6h6"/><path d="M4.5 10A8 8 0 1 1 6 17"/></svg>',
+  r:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 4v6h-6"/><path d="M19.5 10A8 8 0 1 0 18 17"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'
+};
+
+const files = [];          // {id,name,bytes,doc,n,color,letter}
+const meta = new Map();    // page id -> {file,index,w,h}
+let pages = [];            // ordered [{id,rot}]
+const sel = new Set();
+let lastClick = null, fseq = 0, pseq = 0;
+const undoStack = [], redoStack = [];
+const cards = new Map();
+const grid = $('grid');
+
+const letterFor = i => { let s=''; i++; while(i>0){ const m=(i-1)%26; s=String.fromCharCode(65+m)+s; i=Math.floor((i-1)/26);} return s; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- undo ----------
+const state = () => JSON.stringify(pages);
+function snap(){ undoStack.push(state()); if(undoStack.length>200) undoStack.shift(); redoStack.length=0; }
+function restore(s){ pages = JSON.parse(s); render(); }
+function undo(){ if(!undoStack.length) return; redoStack.push(state()); restore(undoStack.pop()); }
+function redo(){ if(!redoStack.length) return; undoStack.push(state()); restore(redoStack.pop()); }
+
+// ---------- toast ----------
+let tTimer;
+function toast(msg, withUndo){
+  $('tMsg').textContent = msg; $('tUndo').hidden = !withUndo;
+  $('toast').classList.add('on'); clearTimeout(tTimer);
+  tTimer = setTimeout(() => $('toast').classList.remove('on'), withUndo ? 6000 : 4000);
+}
+$('tUndo').onclick = () => { undo(); $('toast').classList.remove('on'); };
+
+// ---------- loading files ----------
+async function addFiles(list){
+  for (const f of list){
+    if (!/pdf/i.test(f.type) && !/\.pdf$/i.test(f.name)) { toast(`Skipped ${f.name}: not a PDF`); continue; }
+    $('count').textContent = `Opening ${f.name}…`;
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    let doc;
+    try { doc = await pdfjsLib.getDocument({data: bytes.slice()}).promise; }
+    catch(e){ toast(e && e.name==='PasswordException' ? `${f.name} is password-protected and can't be opened` : `Couldn't open ${f.name}`); continue; }
+    const file = {id:'f'+(++fseq), name:f.name, bytes, doc, n:doc.numPages, color:COLORS[files.length%COLORS.length], letter:letterFor(files.length)};
+    files.push(file);
+    snap();
+    for (let i=0;i<file.n;i++){
+      const pg = await doc.getPage(i+1);
+      const vp = pg.getViewport({scale:1});
+      const id = 'p'+(++pseq);
+      meta.set(id, {file, index:i, w:vp.width, h:vp.height});
+      pages.push({id, rot:0});
+      if (i%25===24){ $('count').textContent = `Opening ${f.name}… ${i+1}/${file.n}`; render(); }
+    }
+    if (!$('fname').value.trim()) $('fname').placeholder = files.length>1 ? 'combined' : f.name.replace(/\.pdf$/i,'')+'-edited';
+    render();
+  }
+  render();
+}
+
+// ---------- thumbnails ----------
+const BW = 112, BH = 150;
+function fit(c, p){
+  const m = meta.get(p.id), cv = c.querySelector('canvas');
+  const side = p.rot%180 !== 0;
+  const rw = side ? m.h : m.w, rh = side ? m.w : m.h;
+  const s = Math.min(BW/rw, BH/rh);
+  cv.style.width = m.w*s+'px'; cv.style.height = m.h*s+'px';
+  cv.style.transform = `translate(-50%,-50%) rotate(${p.rot}deg)`;
+}
+function card(p){
+  let c = cards.get(p.id); if (c) return c;
+  const m = meta.get(p.id);
+  c = document.createElement('div');
+  c.className = 'card'; c.dataset.id = p.id; c.tabIndex = 0;
+  c.innerHTML = `<div class="thumb"><span class="no"></span><span class="chk"></span><canvas width="1" height="1"></canvas></div>
+    <div class="meta"><b class="tag" style="background:${m.file.color}">${esc(m.file.letter)}</b><span class="pn">p. ${m.index+1}</span>
+    <span class="acts"><button data-a="l" title="Rotate left" aria-label="Rotate left">${ICON.l}</button><button data-a="r" title="Rotate right" aria-label="Rotate right">${ICON.r}</button><button data-a="x" class="x" title="Delete page" aria-label="Delete page">${ICON.x}</button></span></div>`;
+  c.title = `${m.file.name}, page ${m.index+1}`;
+  cards.set(p.id, c);
+  io.observe(c);
+  return c;
+}
+const queue = []; let busy = false;
+const io = new IntersectionObserver(ents => {
+  for (const e of ents) if (e.isIntersecting && !e.target.dataset.done){ e.target.dataset.done = '1'; queue.push(e.target.dataset.id); }
+  pump();
+}, {rootMargin:'400px'});
+async function pump(){
+  if (busy) return; busy = true;
+  while (queue.length){
+    const id = queue.shift(), m = meta.get(id), c = cards.get(id);
+    try {
+      const pg = await m.file.doc.getPage(m.index+1);
+      const vp0 = pg.getViewport({scale:1});
+      const vp = pg.getViewport({scale: 320/Math.max(vp0.width, vp0.height)});
+      const cv = c.querySelector('canvas');
+      cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+      await pg.render({canvasContext: cv.getContext('2d'), viewport: vp}).promise;
+    } catch(e){ console.warn(e); }
+  }
+  busy = false;
+}
+
+// ---------- render ----------
+function render(){
+  const ids = new Set(pages.map(p => p.id));
+  for (const id of [...sel]) if (!ids.has(id)) sel.delete(id);
+  pages.forEach((p, i) => {
+    const c = card(p);
+    if (grid.children[i] !== c) grid.insertBefore(c, grid.children[i] || null);
+    c.querySelector('.no').textContent = i+1;
+    c.classList.toggle('sel', sel.has(p.id));
+    c.setAttribute('aria-selected', sel.has(p.id));
+    fit(c, p);
+  });
+  while (grid.children.length > pages.length) grid.lastChild.remove();
+
+  const n = pages.length, used = new Set(pages.map(p => meta.get(p.id).file.id));
+  $('empty').hidden = files.length > 0;
+  $('help').hidden = n === 0;
+  $('count').textContent = n ? `${n} page${n>1?'s':''}` + (sel.size ? ` · ${sel.size} selected` : '') : (files.length ? 'All pages removed' : 'No pages yet');
+  $('dlBtn').disabled = !n;
+  $('selAll').disabled = !n || sel.size === n;
+  $('selNone').disabled = !sel.size;
+  for (const b of ['rotL','rotR','del']) $(b).disabled = !sel.size;
+  $('keep').disabled = !sel.size || sel.size === n;
+  $('undo').disabled = !undoStack.length; $('redo').disabled = !redoStack.length;
+  $('clear').disabled = !files.length;
+
+  const counts = {}; for (const p of pages){ const f = meta.get(p.id).file.id; counts[f] = (counts[f]||0)+1; }
+  $('files').innerHTML = files.map(f => `<div class="chip${used.has(f.id)?'':' gone'}" data-f="${f.id}">
+    <span class="lt" style="background:${f.color}">${esc(f.letter)}</span>
+    <span class="nm" title="Select this file's pages">${esc(f.name)}</span>
+    <span class="ct">${counts[f.id]||0}/${f.n} pages</span>
+    ${used.has(f.id) ? `<button data-rm="${f.id}" title="Remove this file's pages" aria-label="Remove ${esc(f.name)}">✕</button>` : ''}</div>`).join('');
+}
+
+// ---------- actions ----------
+function rotate(ids, d){
+  if (!ids.size) return; snap();
+  for (const p of pages) if (ids.has(p.id)) p.rot = (p.rot + d + 360) % 360;
+  render();
+}
+function remove(ids){
+  if (!ids.size) return; snap();
+  const k = ids.size;
+  pages = pages.filter(p => !ids.has(p.id));
+  for (const id of ids) sel.delete(id);
+  render(); toast(`Deleted ${k} page${k>1?'s':''}`, true);
+}
+$('rotL').onclick = () => rotate(sel, -90);
+$('rotR').onclick = () => rotate(sel, 90);
+$('del').onclick = () => remove(new Set(sel));
+$('keep').onclick = () => remove(new Set(pages.filter(p => !sel.has(p.id)).map(p => p.id)));
+$('undo').onclick = undo; $('redo').onclick = redo;
+$('selAll').onclick = () => { pages.forEach(p => sel.add(p.id)); render(); };
+$('selNone').onclick = () => { sel.clear(); render(); };
+$('clear').onclick = () => {
+  if ($('clear').dataset.arm){ files.length = 0; pages = []; meta.clear(); cards.clear(); sel.clear(); undoStack.length = redoStack.length = 0; grid.innerHTML = ''; $('fname').placeholder = 'combined'; delete $('clear').dataset.arm; $('clear').textContent = 'Start over'; render(); return; }
+  $('clear').dataset.arm = 1; $('clear').textContent = 'Click again to clear';
+  setTimeout(() => { delete $('clear').dataset.arm; $('clear').textContent = 'Start over'; }, 3000);
+};
+$('files').onclick = e => {
+  const rm = e.target.closest('[data-rm]');
+  if (rm){ remove(new Set(pages.filter(p => meta.get(p.id).file.id === rm.dataset.rm).map(p => p.id))); return; }
+  const chip = e.target.closest('.chip');
+  if (chip && e.target.closest('.nm')){ sel.clear(); pages.forEach(p => { if (meta.get(p.id).file.id === chip.dataset.f) sel.add(p.id); }); render(); }
+};
+
+grid.addEventListener('click', e => {
+  const c = e.target.closest('.card'); if (!c) return;
+  const id = c.dataset.id, b = e.target.closest('button');
+  if (b){ const one = new Set([id]); if (b.dataset.a==='l') rotate(one,-90); else if (b.dataset.a==='r') rotate(one,90); else remove(one); return; }
+  // Clicks build up a selection: a click toggles one page,
+  // Shift-click adds every page from the last clicked page to this one (keeping earlier picks).
+  const a = e.shiftKey && lastClick ? pages.findIndex(p => p.id === lastClick) : -1;
+  if (a >= 0){
+    const z = pages.findIndex(p => p.id === id);
+    pages.slice(Math.min(a,z), Math.max(a,z)+1).forEach(p => sel.add(p.id));
+  } else sel.has(id) ? sel.delete(id) : sel.add(id);
+  lastClick = id; render();
+});
+grid.addEventListener('dblclick', e => { const c = e.target.closest('.card'); if (c && !e.target.closest('button')) openPreview(c.dataset.id); });
+
+let before = null;
+new Sortable(grid, {
+  animation: 160, ghostClass: 'ghost', chosenClass: 'chosen',
+  filter: 'button', preventOnFilter: false,
+  delay: 180, delayOnTouchOnly: true,
+  onStart(){ before = state(); },
+  onChoose(evt){
+    // Dragging a selected page carries the whole selection with it
+    const id = evt.item.dataset.id;
+    if (sel.has(id) && sel.size > 1){
+      evt.item.dataset.group = sel.size;
+      for (const s of sel) if (s !== id) cards.get(s)?.classList.add('riding');
+    }
+  },
+  onUnchoose(evt){
+    delete evt.item.dataset.group;
+    grid.querySelectorAll('.riding').forEach(c => c.classList.remove('riding'));
+  },
+  onEnd(evt){
+    const byId = new Map(pages.map(p => [p.id, p]));
+    let order = [...grid.children].map(c => c.dataset.id);
+    const dragged = evt.item.dataset.id;
+    if (sel.has(dragged) && sel.size > 1){
+      // keep the selected pages in their original relative order, placed where the dragged one landed
+      const group = pages.filter(p => sel.has(p.id)).map(p => p.id);
+      order = order.filter(id => id === dragged || !sel.has(id));
+      order.splice(order.indexOf(dragged), 1, ...group);
+    }
+    const next = order.map(id => byId.get(id));
+    if (JSON.stringify(next) !== before){ undoStack.push(before); redoStack.length = 0; pages = next; }
+    render();
+  }
+});
+
+// ---------- keyboard ----------
+document.addEventListener('keydown', e => {
+  if ($('modal').classList.contains('on')){
+    if (e.key==='Escape') closePreview();
+    else if (e.key==='ArrowRight') step(1);
+    else if (e.key==='ArrowLeft') step(-1);
+    else if (e.key.toLowerCase()==='r') { rotate(new Set([mId]), e.shiftKey?-90:90); drawPreview(); }
+    return;
+  }
+  if (e.target.tagName === 'INPUT') return;
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase()==='z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  else if (mod && e.key.toLowerCase()==='y'){ e.preventDefault(); redo(); }
+  else if (mod && e.key.toLowerCase()==='a' && pages.length){ e.preventDefault(); pages.forEach(p => sel.add(p.id)); render(); }
+  else if ((e.key==='Delete'||e.key==='Backspace') && sel.size){ e.preventDefault(); remove(new Set(sel)); }
+  else if (e.key.toLowerCase()==='r' && !mod && sel.size) rotate(sel, e.shiftKey ? -90 : 90);
+  else if (e.key==='Escape'){ sel.clear(); render(); }
+  else if (e.key==='Enter' && e.target.classList?.contains('card')) openPreview(e.target.dataset.id);
+});
+
+// ---------- preview ----------
+let mId = null;
+function openPreview(id){ mId = id; $('modal').classList.add('on'); drawPreview(); $('mClose').focus(); }
+function closePreview(){ $('modal').classList.remove('on'); cards.get(mId)?.focus(); }
+function step(d){ const i = pages.findIndex(p => p.id === mId); const j = i + d; if (j >= 0 && j < pages.length){ mId = pages[j].id; drawPreview(); } }
+async function drawPreview(){
+  const p = pages.find(x => x.id === mId); if (!p){ closePreview(); return; }
+  const m = meta.get(p.id), i = pages.indexOf(p);
+  $('mTitle').textContent = `Page ${i+1} of ${pages.length} · ${m.file.letter}: ${m.file.name}, p. ${m.index+1}`;
+  $('mPrev').disabled = i === 0; $('mNext').disabled = i === pages.length-1;
+  const pg = await m.file.doc.getPage(m.index+1);
+  const rotation = (pg.rotate + p.rot) % 360;
+  const v1 = pg.getViewport({scale:1, rotation});
+  const st = document.querySelector('.modal .stage');
+  const s = Math.min((st.clientWidth-32)/v1.width, (st.clientHeight-16)/v1.height);
+  const dpr = window.devicePixelRatio || 1;
+  const vp = pg.getViewport({scale: s*dpr, rotation});
+  const cv = $('mCanvas');
+  cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+  cv.style.width = vp.width/dpr+'px'; cv.style.height = vp.height/dpr+'px';
+  await pg.render({canvasContext: cv.getContext('2d'), viewport: vp}).promise;
+}
+$('mClose').onclick = closePreview;
+$('mPrev').onclick = () => step(-1); $('mNext').onclick = () => step(1);
+$('mL').onclick = () => { rotate(new Set([mId]), -90); drawPreview(); };
+$('mR').onclick = () => { rotate(new Set([mId]), 90); drawPreview(); };
+$('modal').addEventListener('click', e => { if (e.target.classList.contains('stage')) closePreview(); });
+
+// ---------- adding files ----------
+$('addBtn').onclick = () => $('fileIn').click();
+$('empty').onclick = () => $('fileIn').click();
+$('empty').onkeydown = e => { if (e.key==='Enter'||e.key===' '){ e.preventDefault(); $('fileIn').click(); } };
+$('fileIn').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+let dragDepth = 0;
+const hasFiles = e => [...(e.dataTransfer?.types||[])].includes('Files');
+addEventListener('dragenter', e => { if (hasFiles(e)){ dragDepth++; $('drop').classList.add('on'); } });
+addEventListener('dragleave', e => { if (hasFiles(e) && --dragDepth <= 0){ dragDepth = 0; $('drop').classList.remove('on'); } });
+addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; $('drop').classList.remove('on'); addFiles([...e.dataTransfer.files]); });
+
+// ---------- download ----------
+const dlCap = window.claude?.use ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
+async function build(){
+  const { PDFDocument, degrees } = PDFLib;
+  const out = await PDFDocument.create();
+  const need = new Map();
+  for (const p of pages){ const m = meta.get(p.id); if (!need.has(m.file)) need.set(m.file, []); need.get(m.file).push(m.index); }
+  const copied = new Map();
+  for (const [file, idxs] of need){
+    const src = await PDFDocument.load(file.bytes, {ignoreEncryption: true});
+    const got = await out.copyPages(src, idxs);
+    idxs.forEach((ix, k) => copied.set(file.id+':'+ix, got[k]));
+  }
+  for (const p of pages){
+    const m = meta.get(p.id), pg = copied.get(m.file.id+':'+m.index);
+    pg.setRotation(degrees((pg.getRotation().angle + p.rot + 360) % 360));
+    out.addPage(pg);
+  }
+  return out.save();
+}
+$('dlBtn').onclick = async () => {
+  const btn = $('dlBtn'), label = btn.innerHTML;
+  btn.disabled = true; btn.lastChild.textContent = 'Building…';
+  try {
+    const bytes = await build();
+    let name = ($('fname').value.trim() || $('fname').placeholder || 'combined').replace(/[\\/:*?"<>|]+/g,'-');
+    if (!/\.pdf$/i.test(name)) name += '.pdf';
+    const blob = new Blob([bytes], {type:'application/pdf'});
+    const dl = await Promise.race([dlCap, new Promise(r => setTimeout(() => r(null), 3000))]);
+    if (dl){
+      try { await dl.save({filename: name, data: blob}); toast(`Saved ${name}`); }
+      catch(err){ toast(err?.code === 'declined' ? 'Download cancelled' : err?.code === 'host_unavailable' ? 'This app can’t save files here. Open the page in a browser to download.' : `Couldn't save: ${err?.message || err}`); }
+    } else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      toast(`Downloading ${name}`);
+    }
+  } catch(err){ console.error(err); toast(`Couldn't build the PDF: ${err?.message || err}`); }
+  btn.innerHTML = label; btn.disabled = !pages.length;
+};
+
+render();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#fname').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
