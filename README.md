@@ -1,4 +1,4 @@
-# PDF organizer
+# PDForganizer
 
 Combine PDFs, reorder pages by dragging, rotate and delete pages, then download one finished PDF. Runs entirely in the browser; files are never uploaded.
 
