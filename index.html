@@ -77,8 +77,8 @@ header .primary{background:var(--red);border-color:var(--red);color:#fff}
   <button id="rotR" disabled title="Rotate selected right (R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 4v6h-6"/><path d="M19.5 10A8 8 0 1 0 18 17"/></svg>Right</button>
   <button id="del" class="danger" disabled title="Delete selected (Delete key)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Delete</button>
   <button id="keep" class="danger" disabled title="Keep the selected pages and delete all unselected pages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 5 5 9-10"/></svg>Keep only selected</button>
-  <button id="zOut" disabled title="Zoom out: back toward the normal size (−)" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6"/></svg><span class="zl">Zoom out</span></button>
   <button id="zIn" disabled title="Zoom in: bigger pages, one fewer per row (+)" aria-label="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6M11 8v6"/></svg><span class="zl">Zoom in</span></button>
+  <button id="zOut" disabled title="Zoom out: back toward the normal size (−)" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6"/></svg><span class="zl">Zoom out</span></button>
   <span class="sp"></span>
   <button id="undo" disabled title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</button>
   <button id="redo" disabled title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg>Redo</button>
@@ -243,7 +243,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 // 1600 x 900 as the reference size; never below 1 (laptops look exactly as before).
 let Z = 1;
 const PHONE = matchMedia('(max-width:760px),(max-height:500px) and (orientation:landscape)');
-const moveIds = ['selAll','selNone','keep','zOut','zIn','redo','clear'];
+const moveIds = ['selAll','selNone','keep','zIn','zOut','redo','clear'];
 const homes = new Map();
 function placeControls(){
   const phone = PHONE.matches;
