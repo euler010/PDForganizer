@@ -4,5 +4,4 @@ Combine PDFs, reorder pages by dragging, rotate and delete pages, then download 
 
 Live: https://euler010.github.io/PDForganizer/
 
-Previous version (before the screen-size update, commit 250c08d): https://euler010.github.io/PDForganizer/previous.html
-To restore it, copy previous.html over index.html.
+Earlier versions are in this repository's commit history (open `index.html` on GitHub and click History).
